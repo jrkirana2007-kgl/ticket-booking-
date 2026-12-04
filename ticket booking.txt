@@ -1,0 +1,555 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define TOTAL_SEATS 20
+#define MAX_ALERTS 100
+
+const char *times[] = {
+    "6:00 AM", "10:00 AM", "2:00 PM", "6:00 PM"
+};
+
+struct Ticket {
+    int id, age, seat, groupId, timeChoice;
+    char name[50], source[30], destination[30];
+    char category[30], classType[20];
+    float fare;
+    struct Ticket *next;
+};
+
+struct Alert {
+    char name[50], source[30], destination[30], classType[20];
+    int seat, timeChoice, active;
+};
+
+struct Ticket *head = NULL;
+struct Alert alerts[MAX_ALERTS];
+
+int passengerID = 1001;
+int groupID = 1;
+int alertCount = 0;
+
+/* Set route */
+void getRoute(int route, char source[], char destination[]) {
+    if (route == 1) {
+        strcpy(source, "Mysore");
+        strcpy(destination, "Bangalore");
+    } else {
+        strcpy(source, "Bangalore");
+        strcpy(destination, "Mysore");
+    }
+}
+
+/* Ask user to choose departure time */
+int chooseTime() {
+    int choice;
+
+    printf("\nAvailable departure timings:\n");
+    for (int i = 0; i < 4; i++)
+        printf("%d. %s\n", i + 1, times[i]);
+
+    printf("Choose timing: ");
+    scanf("%d", &choice);
+
+    if (choice < 1 || choice > 4) {
+        printf("Invalid timing!\n");
+        return -1;
+    }
+
+    return choice - 1;
+}
+
+/* Check seat availability for route, class and time */
+int seatAvailable(int seat, char source[],
+                  char classType[], int timeChoice) {
+    struct Ticket *temp = head;
+
+    while (temp != NULL) {
+        if (temp->seat == seat &&
+            temp->timeChoice == timeChoice &&
+            strcmp(temp->source, source) == 0 &&
+            strcmp(temp->classType, classType) == 0) {
+            return 0;
+        }
+        temp = temp->next;
+    }
+    return 1;
+}
+
+/* Display seat availability */
+void displaySeats(char source[], char classType[], int timeChoice) {
+    printf("\nSeat availability for %s, %s to %s, %s class\n",
+           times[timeChoice], source,
+           strcmp(source, "Mysore") == 0 ? "Bangalore" : "Mysore",
+           classType);
+
+    for (int i = 1; i <= TOTAL_SEATS; i++) {
+        if (seatAvailable(i, source, classType, timeChoice))
+            printf("Seat %2d : AVAILABLE\n", i);
+        else
+            printf("Seat %2d : BOOKED\n", i);
+    }
+}
+
+/* Calculate fare */
+float calculateFare(int age, char classType[]) {
+    float fare = (strcmp(classType, "AC") == 0) ? 1270 : 270;
+
+    if (age < 15)
+        return fare * 0.5;
+    else if (age > 55)
+        return fare * 0.75;
+
+    return fare;
+}
+
+/* Passenger category */
+void getCategory(int age, char category[]) {
+    if (age < 15)
+        strcpy(category, "Child");
+    else if (age > 55)
+        strcpy(category, "Senior Citizen");
+    else
+        strcpy(category, "Normal");
+}
+
+/* Insert ticket into linked list */
+void insertTicket(char name[], int age, int seat,
+                  char source[], char destination[],
+                  char classType[], int timeChoice, int group) {
+    struct Ticket *newNode = malloc(sizeof(struct Ticket));
+
+    if (newNode == NULL) {
+        printf("Memory allocation failed!\n");
+        return;
+    }
+
+    newNode->id = passengerID++;
+    newNode->age = age;
+    newNode->seat = seat;
+    newNode->groupId = group;
+    newNode->timeChoice = timeChoice;
+
+    strcpy(newNode->name, name);
+    strcpy(newNode->source, source);
+    strcpy(newNode->destination, destination);
+    strcpy(newNode->classType, classType);
+
+    getCategory(age, newNode->category);
+    newNode->fare = calculateFare(age, classType);
+    newNode->next = NULL;
+
+    if (head == NULL) {
+        head = newNode;
+    } else {
+        struct Ticket *temp = head;
+        while (temp->next != NULL)
+            temp = temp->next;
+        temp->next = newNode;
+    }
+
+    printf("\nTicket booked!");
+    printf("\nPassenger ID: %d", newNode->id);
+    printf("\nName: %s", name);
+    printf("\nSeat: %d", seat);
+    printf("\nDeparture: %s", times[timeChoice]);
+    printf("\nFare: Rs. %.2f\n", newNode->fare);
+}
+
+/* Choose route and class */
+int chooseRouteAndClass(char source[], char destination[],
+                        char classType[]) {
+    int route, classChoice;
+
+    printf("\n1. Mysore to Bangalore");
+    printf("\n2. Bangalore to Mysore");
+    printf("\nChoose route: ");
+    scanf("%d", &route);
+
+    if (route != 1 && route != 2) {
+        printf("Invalid route!\n");
+        return 0;
+    }
+
+    getRoute(route, source, destination);
+
+    printf("\n1. AC (Rs.1270)");
+    printf("\n2. Normal (Rs.270)");
+    printf("\nChoose class: ");
+    scanf("%d", &classChoice);
+
+    if (classChoice == 1)
+        strcpy(classType, "AC");
+    else if (classChoice == 2)
+        strcpy(classType, "Normal");
+    else {
+        printf("Invalid class!\n");
+        return 0;
+    }
+
+    return 1;
+}
+
+/* Book one ticket */
+void bookSingleTicket() {
+    char name[50], source[30], destination[30], classType[20];
+    int age, seat, timeChoice;
+
+    printf("\nPassenger name: ");
+    scanf(" %[^\n]", name);
+
+    printf("Age: ");
+    scanf("%d", &age);
+
+    if (!chooseRouteAndClass(source, destination, classType))
+        return;
+
+    timeChoice = chooseTime();
+    if (timeChoice == -1)
+        return;
+
+    displaySeats(source, classType, timeChoice);
+
+    while (1) {
+        printf("\nChoose seat (1-20): ");
+        scanf("%d", &seat);
+
+        if (seat < 1 || seat > TOTAL_SEATS)
+            printf("Invalid seat number!\n");
+        else if (!seatAvailable(seat, source, classType, timeChoice))
+            printf("Seat booked. Choose another seat.\n");
+        else
+            break;
+    }
+
+    insertTicket(name, age, seat, source, destination,
+                 classType, timeChoice, 0);
+}
+
+/* Find consecutive seats for family */
+int findFamilySeats(int count, char source[],
+                    char classType[], int timeChoice, int seats[]) {
+    for (int start = 1; start <= TOTAL_SEATS - count + 1; start++) {
+        int available = 1;
+
+        for (int j = 0; j < count; j++) {
+            if (!seatAvailable(start + j, source, classType, timeChoice)) {
+                available = 0;
+                break;
+            }
+        }
+
+        if (available) {
+            for (int j = 0; j < count; j++)
+                seats[j] = start + j;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Family seat grouping */
+void bookFamilyTickets() {
+    char source[30], destination[30], classType[20];
+    char names[20][50];
+    int ages[20], seats[20];
+    int count, timeChoice, group, availableCount = 0;
+
+    printf("\nNumber of family members (1-20): ");
+    scanf("%d", &count);
+
+    if (count < 1 || count > 20) {
+        printf("Invalid number!\n");
+        return;
+    }
+
+    if (!chooseRouteAndClass(source, destination, classType))
+        return;
+
+    timeChoice = chooseTime();
+    if (timeChoice == -1)
+        return;
+
+    for (int i = 1; i <= TOTAL_SEATS; i++) {
+        if (seatAvailable(i, source, classType, timeChoice))
+            availableCount++;
+    }
+
+    if (availableCount < count) {
+        printf("Not enough seats for the family!\n");
+        return;
+    }
+
+    for (int i = 0; i < count; i++) {
+        printf("Name of member %d: ", i + 1);
+        scanf(" %[^\n]", names[i]);
+
+        printf("Age: ");
+        scanf("%d", &ages[i]);
+    }
+
+    if (findFamilySeats(count, source, classType, timeChoice, seats)) {
+        printf("Consecutive seats found. Family will sit together!\n");
+    } else {
+        printf("Consecutive seats unavailable. Assigning separate seats.\n");
+
+        int k = 0;
+        for (int i = 1; i <= TOTAL_SEATS && k < count; i++) {
+            if (seatAvailable(i, source, classType, timeChoice))
+                seats[k++] = i;
+        }
+    }
+
+    group = groupID++;
+
+    for (int i = 0; i < count; i++) {
+        insertTicket(names[i], ages[i], seats[i], source,
+                     destination, classType, timeChoice, group);
+    }
+
+    printf("Family Group ID: %d\n", group);
+}
+
+/* Display all tickets */
+void displayTickets() {
+    struct Ticket *temp = head;
+
+    if (temp == NULL) {
+        printf("No bookings available!\n");
+        return;
+    }
+
+    while (temp != NULL) {
+        printf("\nID: %d | Name: %s | Age: %d",
+               temp->id, temp->name, temp->age);
+        printf("\nRoute: %s to %s", temp->source, temp->destination);
+        printf("\nClass: %s | Seat: %d | Time: %s",
+               temp->classType, temp->seat, times[temp->timeChoice]);
+        printf("\nCategory: %s | Fare: Rs. %.2f",
+               temp->category, temp->fare);
+
+        if (temp->groupId != 0)
+            printf("\nFamily Group: %d", temp->groupId);
+
+        printf("\n-------------------------");
+        temp = temp->next;
+    }
+}
+
+/* Search ticket */
+void searchTicket() {
+    int id;
+    struct Ticket *temp = head;
+
+    printf("Enter passenger ID: ");
+    scanf("%d", &id);
+
+    while (temp != NULL) {
+        if (temp->id == id) {
+            printf("\nName: %s", temp->name);
+            printf("\nSeat: %d", temp->seat);
+            printf("\nDeparture: %s", times[temp->timeChoice]);
+            printf("\nFare: Rs. %.2f\n", temp->fare);
+            return;
+        }
+        temp = temp->next;
+    }
+
+    printf("Passenger not found!\n");
+}
+
+/* Register vacancy alert */
+void registerAlert() {
+    char name[50], source[30], destination[30], classType[20];
+    int seat, timeChoice;
+
+    if (alertCount >= MAX_ALERTS) {
+        printf("Alert list is full!\n");
+        return;
+    }
+
+    printf("Your name: ");
+    scanf(" %[^\n]", name);
+
+    if (!chooseRouteAndClass(source, destination, classType))
+        return;
+
+    timeChoice = chooseTime();
+    if (timeChoice == -1)
+        return;
+
+    printf("Seat number to watch (1-20): ");
+    scanf("%d", &seat);
+
+    if (seat < 1 || seat > TOTAL_SEATS) {
+        printf("Invalid seat number!\n");
+        return;
+    }
+
+    if (seatAvailable(seat, source, classType, timeChoice)) {
+        printf("That seat is already available. You can book it.\n");
+        return;
+    }
+
+    strcpy(alerts[alertCount].name, name);
+    strcpy(alerts[alertCount].source, source);
+    strcpy(alerts[alertCount].destination, destination);
+    strcpy(alerts[alertCount].classType, classType);
+
+    alerts[alertCount].seat = seat;
+    alerts[alertCount].timeChoice = timeChoice;
+    alerts[alertCount].active = 1;
+    alertCount++;
+
+    printf("Vacancy alert registered for seat %d at %s.\n",
+           seat, times[timeChoice]);
+}
+
+/* Notify when seat is cancelled */
+void notifyVacancy(int seat, char source[],
+                   char destination[], char classType[], int timeChoice) {
+    int found = 0;
+
+    for (int i = 0; i < alertCount; i++) {
+        if (alerts[i].active &&
+            alerts[i].seat == seat &&
+            alerts[i].timeChoice == timeChoice &&
+            strcmp(alerts[i].source, source) == 0 &&
+            strcmp(alerts[i].classType, classType) == 0) {
+
+            printf("\n*** VACANCY ALERT ***");
+            printf("\nDear %s, seat %d is now available!",
+                   alerts[i].name, seat);
+            printf("\nRoute: %s to %s", source, destination);
+            printf("\nClass: %s | Departure: %s",
+                   classType, times[timeChoice]);
+            printf("\n*********************\n");
+
+            alerts[i].active = 0;
+            found = 1;
+        }
+    }
+
+    if (!found)
+        printf("No alert registered for this seat and timing.\n");
+}
+
+/* Cancel ticket */
+void cancelTicket() {
+    int id;
+    struct Ticket *temp = head, *prev = NULL;
+
+    printf("Enter passenger ID to cancel: ");
+    scanf("%d", &id);
+
+    while (temp != NULL) {
+        if (temp->id == id) {
+            int seat = temp->seat;
+            int timeChoice = temp->timeChoice;
+
+            char source[30], destination[30], classType[20];
+            strcpy(source, temp->source);
+            strcpy(destination, temp->destination);
+            strcpy(classType, temp->classType);
+
+            if (prev == NULL)
+                head = temp->next;
+            else
+                prev->next = temp->next;
+
+            free(temp);
+
+            printf("Ticket cancelled. Seat %d is now available.\n", seat);
+            notifyVacancy(seat, source, destination, classType, timeChoice);
+            return;
+        }
+
+        prev = temp;
+        temp = temp->next;
+    }
+
+    printf("Ticket ID not found!\n");
+}
+
+/* Count tickets */
+void countTickets() {
+    int count = 0;
+    struct Ticket *temp = head;
+
+    while (temp != NULL) {
+        count++;
+        temp = temp->next;
+    }
+
+    printf("Total booked tickets: %d\n", count);
+}
+
+/* Main menu */
+int main() {
+    int choice;
+
+    while (1) {
+        printf("\n\n=== SMART RAILWAY RESERVATION SYSTEM ===");
+        printf("\n1. Book Single Ticket");
+        printf("\n2. Family Seat Group Booking");
+        printf("\n3. Display All Bookings");
+        printf("\n4. Search Ticket");
+        printf("\n5. Cancel Ticket");
+        printf("\n6. Register Vacancy Alert");
+        printf("\n7. Display Seat Availability");
+        printf("\n8. Count Bookings");
+        printf("\n9. Exit");
+        printf("\nEnter choice: ");
+        scanf("%d", &choice);
+
+        switch (choice) {
+            case 1:
+                bookSingleTicket();
+                break;
+
+            case 2:
+                bookFamilyTickets();
+                break;
+
+            case 3:
+                displayTickets();
+                break;
+
+            case 4:
+                searchTicket();
+                break;
+
+            case 5:
+                cancelTicket();
+                break;
+
+            case 6:
+                registerAlert();
+                break;
+
+            case 7: {
+                char source[30], destination[30], classType[20];
+                int timeChoice;
+
+                if (!chooseRouteAndClass(source, destination, classType))
+                    break;
+
+                timeChoice = chooseTime();
+                if (timeChoice != -1)
+                    displaySeats(source, classType, timeChoice);
+                break;
+            }
+
+            case 8:
+                countTickets();
+                break;
+
+            case 9:
+                printf("Thank you for using the system!\n");
+                return 0;
+
+            default:
+                printf("Invalid choice!\n");
+        }
+    }
+}
